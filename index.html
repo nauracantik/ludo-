@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ludo Master - Klasik Modern</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --red: #ef4444;
+            --green: #22c55e;
+            --yellow: #eab308;
+            --blue: #3b82f6;
+            --bg: #f8fafc;
+        }
+
+        body {
+            background-color: var(--bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            aspect-ratio: 1 / 1;
+            background: white;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            border: 4px solid #333;
+        }
+
+        .cell {
+            border: 0.5px solid #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Areas */
+        .home-area { grid-column: span 6; grid-row: span 6; border: 2px solid #333; }
+        .red-home { background: var(--red); }
+        .green-home { background: var(--green); }
+        .yellow-home { background: var(--yellow); }
+        .blue-home { background: var(--blue); }
+
+        .home-inner {
+            width: 70%;
+            height: 70%;
+            background: white;
+            border-radius: 8px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        .base-slot {
+            border-radius: 50%;
+            border: 2px dashed #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Center */
+        .center-area {
+            grid-column: 7 / 10;
+            grid-row: 7 / 10;
+            background: #333;
+            position: relative;
+            clip-path: polygon(50% 50%, 0% 0%, 100% 0%, 100% 100%, 0% 100%);
+        }
+
+        .triangle {
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-style: solid;
+        }
+
+        .tri-green { border-width: 0 45px 45px 45px; border-color: transparent transparent var(--green) transparent; top:0; left:0; width: 100%; }
+        .tri-red { border-width: 45px 45px 45px 0; border-color: transparent var(--red) transparent transparent; top:0; left:0; height: 100%; }
+        .tri-blue { border-width: 45px 0 45px 45px; border-color: transparent transparent transparent var(--blue); top:0; right:0; height: 100%; }
+        .tri-yellow { border-width: 45px 45px 0 45px; border-color: var(--yellow) transparent transparent transparent; bottom:0; left:0; width: 100%; }
+
+        /* Paths */
+        .path { background: white; }
+        .safe { background: #e2e8f0; }
+        .red-path { background: #fee2e2; }
+        .green-path { background: #dcfce7; }
+        .yellow-path { background: #fef9c3; }
+        .blue-path { background: #dbeafe; }
+
+        .start-red { background: var(--red) !important; }
+        .start-green { background: var(--green) !important; }
+        .start-yellow { background: var(--yellow) !important; }
+        .start-blue { background: var(--blue) !important; }
+
+        /* Pieces */
+        .piece {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.8);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s, z-index 0.1s;
+            z-index: 10;
+            position: absolute;
+        }
+
+        .piece.active {
+            animation: pulse 1s infinite;
+            border-color: white;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        /* Controls */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            background: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .dice {
+            width: 60px;
+            height: 60px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s;
+            user-select: none;
+        }
+
+        .dice:active { transform: scale(0.9); }
+        .dice.rolling { animation: shake 0.5s infinite; pointer-events: none; }
+
+        @keyframes shake {
+            0% { transform: rotate(0); }
+            25% { transform: rotate(10deg); }
+            50% { transform: rotate(-10deg); }
+            75% { transform: rotate(10deg); }
+            100% { transform: rotate(0); }
+        }
+
+        .status-panel {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .turn-indicator {
+            padding: 8px 20px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .winner-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-3xl font-bold mb-4 text-slate-800">Ludo Master</h1>
+
+    <div class="status-panel mb-4">
+        <span id="turn-display" class="turn-indicator bg-red-500">Giliran: Merah</span>
+    </div>
+
+    <div id="game-container">
+        <!-- Grid cells will be generated by JS or defined here -->
+    </div>
+
+    <div class="controls">
+        <div id="dice-container" class="flex flex-col items-center">
+            <div id="dice" class="dice">⚀</div>
+            <p class="text-xs mt-1 font-semibold text-slate-500">Klik Dadu</p>
+        </div>
+        <div class="text-center">
+            <p id="message" class="text-sm font-medium text-slate-600">Lempar dadu untuk memulai!</p>
+        </div>
+    </div>
+
+    <div id="winner-modal" class="winner-overlay">
+        <h2 class="text-5xl font-bold mb-4">Selamat!</h2>
+        <p id="winner-text" class="text-2xl mb-8 font-light"></p>
+        <button onclick="location.reload()" class="px-8 py-3 bg-white text-black font-bold rounded-full hover:bg-slate-200 transition">Main Lagi</button>
+    </div>
+
+    <script>
+        const COLORS = ['red', 'green', 'yellow', 'blue'];
+        const COLOR_NAMES = { red: 'Merah', green: 'Hijau', yellow: 'Kuning', blue: 'Biru' };
+        const DICE_ICONS = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+        
+        let currentPlayerIndex = 0;
+        let diceValue = 0;
+        let isRolling = false;
+        let canRoll = true;
+        let pieces = [];
+
+        // Logic for paths (Ludo board mapping 15x15)
+        // Simplified mapping for demo purpose
+        const BOARD_SIZE = 15;
+        const container = document.getElementById('game-container');
+
+        function initBoard() {
+            // Clear container
+            container.innerHTML = '';
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+
+                    // Design logic
+                    if (row < 6 && col < 6) cell.classList.add('red-home');
+                    else if (row < 6 && col > 8) cell.classList.add('green-home');
+                    else if (row > 8 && col < 6) cell.classList.add('blue-home');
+                    else if (row > 8 && col > 8) cell.classList.add('yellow-home');
+                    
+                    // Paths
+                    if ((row >= 6 && row <= 8) || (col >= 6 && col <= 8)) {
+                        cell.classList.add('path');
+                        // Color paths
+                        if (row === 7 && col > 0 && col < 7) cell.classList.add('red-path');
+                        if (row === 7 && col > 7 && col < 14) cell.classList.add('yellow-path');
+                        if (col === 7 && row > 0 && row < 7) cell.classList.add('green-path');
+                        if (col === 7 && row > 7 && row < 14) cell.classList.add('blue-path');
+
+                        // Star/Safe squares
+                        if ((row === 6 && col === 1) || (row === 1 && col === 8) || (row === 8 && col === 13) || (row === 13 && col === 6)) {
+                            cell.classList.add('safe');
+                            cell.innerHTML = '⭐';
+                        }
+                    }
+
+                    // Special Start points
+                    if (row === 6 && col === 1) cell.classList.add('start-red');
+                    if (row === 1 && col === 8) cell.classList.add('start-green');
+                    if (row === 8 && col === 13) cell.classList.add('start-yellow');
+                    if (row === 13 && col === 6) cell.classList.add('start-blue');
+
+                    // Center
+                    if (row >= 6 && row <= 8 && col >= 6 && col <= 8) {
+                        if (row === 7 && col === 7) {
+                            cell.innerHTML = '🏁';
+                            cell.style.fontSize = '1.5rem';
+                        }
+                    }
+
+                    container.appendChild(cell);
+                }
+            }
+
+            // Put home inner boxes
+            const homes = [
+                { color: 'red', r: 0, c: 0 },
+                { color: 'green', r: 0, c: 9 },
+                { color: 'blue', r: 9, c: 0 },
+                { color: 'yellow', r: 9, c: 9 }
+            ];
+
+            homes.forEach(h => {
+                const homeBase = document.querySelector(`[data-row="${h.r}"][data-col="${h.c}"]`);
+                homeBase.classList.remove('cell');
+                homeBase.classList.add('home-area');
+                homeBase.innerHTML = `<div class="home-inner">
+                    <div class="base-slot" id="${h.color}-0"></div>
+                    <div class="base-slot" id="${h.color}-1"></div>
+                    <div class="base-slot" id="${h.color}-2"></div>
+                    <div class="base-slot" id="${h.color}-3"></div>
+                </div>`;
+            });
+
+            createPieces();
+        }
+
+        function createPieces() {
+            COLORS.forEach(color => {
+                for (let i = 0; i < 4; i++) {
+                    const piece = document.createElement('div');
+                    piece.className = `piece bg-${color}-500`;
+                    piece.dataset.color = color;
+                    piece.dataset.id = i;
+                    piece.dataset.pos = 'home';
+                    piece.onclick = () => handlePieceClick(color, i);
+                    
+                    document.getElementById(`${color}-${i}`).appendChild(piece);
+                    pieces.push({
+                        color,
+                        id: i,
+                        pos: -1, // -1 means home
+                        element: piece
+                    });
+                }
+            });
+        }
+
+        const diceBtn = document.getElementById('dice');
+        diceBtn.onclick = rollDice;
+
+        function rollDice() {
+            if (!canRoll || isRolling) return;
+
+            isRolling = true;
+            diceBtn.classList.add('rolling');
+            
+            setTimeout(() => {
+                diceValue = Math.floor(Math.random() * 6) + 1;
+                diceBtn.innerText = DICE_ICONS[diceValue - 1];
+                diceBtn.classList.remove('rolling');
+                isRolling = false;
+                canRoll = false;
+
+                checkMoves();
+            }, 600);
+        }
+
+        function checkMoves() {
+            const color = COLORS[currentPlayerIndex];
+            const playerPieces = pieces.filter(p => p.color === color);
+            
+            // Highlight movable pieces
+            let movableCount = 0;
+            playerPieces.forEach(p => {
+                if (p.pos === -1) {
+                    if (diceValue === 6) {
+                        p.element.classList.add('active');
+                        movableCount++;
+                    }
+                } else {
+                    // Check if move is within bounds
+                    if (p.pos + diceValue <= 57) {
+                        p.element.classList.add('active');
+                        movableCount++;
+                    }
+                }
+            });
+
+            if (movableCount === 0) {
+                document.getElementById('message').innerText = "Tidak ada langkah tersedia.";
+                setTimeout(nextTurn, 1000);
+            } else {
+                document.getElementById('message').innerText = "Pilih pion untuk digerakkan!";
+            }
+        }
+
+        function handlePieceClick(color, id) {
+            if (COLORS[currentPlayerIndex] !== color || canRoll) return;
+            
+            const piece = pieces.find(p => p.color === color && p.id === id);
+            
+            if (piece.pos === -1 && diceValue !== 6) return;
+            if (piece.pos !== -1 && piece.pos + diceValue > 57) return;
+
+            // Simple movement logic (Visual only for now)
+            movePiece(piece);
+        }
+
+        function movePiece(piece) {
+            // Remove active highlight from all
+            pieces.forEach(p => p.element.classList.remove('active'));
+
+            if (piece.pos === -1) {
+                piece.pos = 0; // Start position
+            } else {
+                piece.pos += diceValue;
+            }
+
+            // Update UI position
+            updatePieceUI(piece);
+
+            // Capture logic (simplified: random check)
+            // In real Ludo, you'd check if another color piece is on the same coordinate
+
+            if (piece.pos === 57) {
+                checkWinner(piece.color);
+            }
+
+            if (diceValue === 6) {
+                document.getElementById('message').innerText = "Dapat 6! Lempar lagi.";
+                canRoll = true;
+            } else {
+                nextTurn();
+            }
+        }
+
+        function updatePieceUI(piece) {
+            // This would normally map piece.pos to row/col
+            // For this demo, let's just teleport it to a path cell
+            // based on simplified logic
+            if (piece.pos === 0) {
+                const starts = { red: [6, 1], green: [1, 8], yellow: [8, 13], blue: [13, 6] };
+                const [r, c] = starts[piece.color];
+                const target = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                target.appendChild(piece.element);
+            } else if (piece.pos > 0) {
+                // Moving logic simplified: just move it into the center home triangle if near end
+                if (piece.pos >= 52) {
+                    const center = document.querySelector(`[data-row="7"][data-col="7"]`);
+                    center.appendChild(piece.element);
+                }
+            }
+        }
+
+        function nextTurn() {
+            currentPlayerIndex = (currentPlayerIndex + 1) % 4;
+            const nextColor = COLORS[currentPlayerIndex];
+            const display = document.getElementById('turn-display');
+            
+            display.innerText = `Giliran: ${COLOR_NAMES[nextColor]}`;
+            display.className = `turn-indicator bg-${nextColor}-500`;
+            
+            document.getElementById('message').innerText = "Lempar dadu!";
+            canRoll = true;
+        }
+
+        function checkWinner(color) {
+            const winCount = pieces.filter(p => p.color === color && p.pos === 57).length;
+            if (winCount === 4) {
+                document.getElementById('winner-modal').style.display = 'flex';
+                document.getElementById('winner-text').innerText = `Pemain ${COLOR_NAMES[color]} Menang!`;
+            }
+        }
+
+        window.onload = initBoard;
+    </script>
+</body>
+</html>
